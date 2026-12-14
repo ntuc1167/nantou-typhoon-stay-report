@@ -1,0 +1,4 @@
+ALTER TABLE public.registrations
+  ADD COLUMN IF NOT EXISTS supplies_water TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS supplies_food TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS supplies_lighting TEXT NOT NULL DEFAULT '';

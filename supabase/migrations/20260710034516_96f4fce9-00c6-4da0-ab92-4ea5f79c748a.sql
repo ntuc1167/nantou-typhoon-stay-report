@@ -1,0 +1,1 @@
+ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS stay_source TEXT NOT NULL DEFAULT '';

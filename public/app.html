@@ -1,0 +1,2664 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>南投縣學校颱風期間留宿填報系統</title>
+    <!-- Tailwind Play CDN（僅供內部測試使用）
+         已在 console 抑制 production warning。
+         正式上線或移轉 Lovable 時，請移除此 CDN，改用 Lovable 內建 Tailwind。 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // 抑制 Tailwind Play CDN 的 production warning（僅限此內部工具）
+      (function() {
+        const originalWarn = console.warn;
+        console.warn = function(msg, ...args) {
+          if (typeof msg === 'string' && msg.includes('cdn.tailwindcss.com')) {
+            return; // 忽略此警告
+          }
+          originalWarn.apply(console, [msg, ...args]);
+        };
+      })();
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js (用於後台統計視覺化) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;600&amp;display=swap');
+        
+        :root {
+            --primary: #2563EB;
+        }
+        
+        body {
+            font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        
+        .form-input {
+            height: 46px;
+            border-radius: 10px;
+            border: 1px solid #CBD5E1;
+            background-color: #F8FAFC;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 16px;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #2563EB;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+            background-color: #FFFFFF;
+        }
+        
+        .form-input:disabled {
+            background-color: #F1F5F9;
+            color: #64748B;
+            cursor: not-allowed;
+        }
+        
+        .form-label {
+            font-weight: 500;
+            color: #334155;
+            margin-bottom: 6px;
+            display: block;
+            font-size: 15px;
+        }
+        
+        .required-star {
+            color: #3B82F6;
+            font-weight: 600;
+        }
+        
+        .error-text {
+            color: #DC2626;
+            font-size: 13px;
+            margin-top: 4px;
+            min-height: 18px;
+        }
+        
+        .section-card {
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+        }
+        
+        .admin-table th {
+            background-color: #F1F5F9;
+            font-weight: 600;
+            color: #475569;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .admin-table td {
+            font-size: 14.5px;
+            color: #334155;
+        }
+        
+        .nav-active {
+            background-color: #2563EB;
+            color: white;
+            border-radius: 8px;
+        }
+        
+        .modal {
+            animation: modalPopIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        @keyframes modalPopIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95) translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        
+        .stat-card {
+            transition: transform 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .education-blue {
+            color: #1E40AF;
+        }
+        
+        .thin-border {
+            border: 1px solid #E2E8F0;
+        }
+        
+        .form-container {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+        
+        .field-hint {
+            font-size: 12.5px;
+            color: #64748B;
+            margin-top: 2px;
+        }
+        
+        .data-table {
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <!-- Top Navigation -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-screen-xl mx-auto px-6">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-x-3">
+                    <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-inner">
+                        <i class="fa-solid fa-school text-white text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-xl tracking-tight text-slate-800">南投縣教育處</div>
+                        <div class="text-[10px] text-slate-500 -mt-1">颱風應變留宿登記</div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-x-2">
+                    <div class="hidden md:flex items-center px-3 py-1.5 bg-slate-100 rounded-full text-xs text-slate-600">
+                        <i class="fa-solid fa-shield-halved mr-1.5 text-emerald-500"></i>
+                        <span>資料安全加密</span>
+                    </div>
+                    
+                    <!-- Admin Entry Button -->
+                    <button onclick="showAdminLoginModal()"
+                            class="flex items-center gap-x-2 px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200">
+                        <i class="fa-solid fa-user-shield mr-2"></i>
+                        <span>管理後台</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero / Intro -->
+    <div class="max-w-screen-xl mx-auto px-6 pt-8 pb-4">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-y-3">
+            <div>
+                <div class="inline-flex items-center gap-x-2 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold tracking-wider mb-3">
+                    <i class="fa-solid fa-exclamation-triangle"></i>
+                    <span>颱風應變專案</span>
+                </div>
+                <h1 class="text-3xl md:text-4xl font-semibold tracking-tighter text-slate-800">學校教職員工留宿登記</h1>
+                <p class="mt-2 text-slate-600 max-w-md">因應颱風來襲，請填寫留宿資訊以利教育處掌握應變人力與住宿安排。</p>
+            </div>
+            <div class="text-sm text-slate-500 md:text-right">
+                <div id="hero-stay-period" class="font-medium text-slate-700"></div>
+                <div class="text-xs">南投縣各級學校適用</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 前台公開統計區塊 -->
+    <div class="max-w-screen-xl mx-auto px-6 pb-8">
+        <div class="section-card bg-white border border-slate-100 p-6 md:p-7">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h3 class="font-semibold text-lg text-slate-800">即時填報資訊</h3>
+                    <p class="text-xs text-slate-500">與後台即時同步</p>
+                </div>
+                <button onclick="renderPublicStats()"
+                        class="text-xs flex items-center gap-x-1.5 px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                    <i class="fa-solid fa-sync-alt text-xs"></i>
+                    <span>重新整理</span>
+                </button>
+            </div>
+
+            <!-- 4 方格並列：概況 / 各鄉鎮 / 前3大原因 / 物資狀況 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="section-card bg-slate-50 border border-slate-100 p-5 rounded-2xl">
+                    <div class="flex items-center gap-x-2 mb-3">
+                        <i class="fa-solid fa-chart-pie text-blue-600"></i>
+                        <h4 class="font-semibold text-slate-700 text-sm">目前填報概況</h4>
+                    </div>
+                    <div id="public-stats" class="grid grid-cols-2 gap-3 min-h-[80px]"></div>
+                </div>
+
+                <div class="section-card bg-slate-50 border border-slate-100 p-5 rounded-2xl">
+                    <div class="flex items-center gap-x-2 mb-3">
+                        <i class="fa-solid fa-map-marker-alt text-blue-600"></i>
+                        <h4 class="font-semibold text-slate-700 text-sm">各鄉鎮留宿人數</h4>
+                    </div>
+                    <div id="public-township-stats" class="grid grid-cols-2 gap-x-3 gap-y-1 text-sm min-h-[80px]"></div>
+                </div>
+
+                <div class="section-card bg-slate-50 border border-slate-100 p-5 rounded-2xl">
+                    <div class="flex items-center gap-x-2 mb-3">
+                        <i class="fa-solid fa-chart-bar text-blue-600"></i>
+                        <h4 class="font-semibold text-slate-700 text-sm">前 3 大留宿原因（依人員來源）</h4>
+                    </div>
+                    <div id="public-top-reasons" class="space-y-3 min-h-[80px]"></div>
+                </div>
+
+                <div class="section-card bg-slate-50 border border-slate-100 p-5 rounded-2xl">
+                    <div class="flex items-center gap-x-2 mb-3">
+                        <i class="fa-solid fa-box-open text-blue-600"></i>
+                        <h4 class="font-semibold text-slate-700 text-sm">留宿期間物資狀況</h4>
+                    </div>
+                    <div id="public-supplies-stats" class="space-y-2 min-h-[80px] text-sm"></div>
+                </div>
+            </div>
+
+            <!-- 前台未填報學校清單 -->
+            <div class="mt-6">
+                <div class="flex items-center gap-x-2 mb-3">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                    <h4 class="font-semibold text-slate-700 text-sm">未填報學校</h4>
+                    <span id="public-missing-total-badge" class="inline-flex items-center justify-center text-xs font-mono bg-amber-50 border border-amber-200 text-amber-700 h-5 min-w-[22px] px-1.5 rounded-full"></span>
+                    <span class="text-xs text-slate-400">依鄉鎮市列出尚未填報之學校</span>
+                </div>
+                <div id="public-missing-schools" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PUBLIC VIEW: Registration Form -->
+    <div id="public-view" class="max-w-screen-xl mx-auto px-6 pb-16">
+        <!-- 查詢我的填報 -->
+        <div class="section-card bg-white p-6 md:p-7 border border-slate-100 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-semibold text-lg text-slate-800"><i class="fa-solid fa-magnifying-glass text-blue-600 mr-2"></i>查詢我的填報</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">請輸入填報時使用的姓名</p>
+                </div>
+            </div>
+            <div class="flex flex-col md:flex-row gap-2">
+                <input type="text" id="query-name" placeholder="請輸入姓名"
+                       class="form-input flex-1 px-4 text-slate-700"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();queryByName();}">
+                <button type="button" onclick="queryByName()"
+                        class="px-6 h-11 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-x-2">
+                    <i class="fa-solid fa-search"></i><span>查詢</span>
+                </button>
+            </div>
+            <div id="query-result" class="mt-4"></div>
+        </div>
+
+        <div class="form-container">
+            <!-- Form Card -->
+            <div id="form-card" class="section-card bg-white p-8 md:p-9 border border-slate-100">
+                
+                <!-- OPEN FORM -->
+                <div id="form-open-content">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 class="text-2xl font-semibold text-slate-800 tracking-tight">填寫留宿登記表</h2>
+                            <p class="text-slate-500 text-sm mt-0.5">請務必填寫完整資訊，送出前可再次確認</p>
+                        </div>
+                        <div class="hidden md:block">
+                            <div class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-medium rounded-full flex items-center gap-x-1">
+                                <i class="fa-solid fa-check-circle"></i>
+                                <span>填報開放中</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="registration-form" onsubmit="handleFormSubmit(event)" novalidate>
+                        <!-- Township + School -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <!-- 鄉鎮市 -->
+                            <div>
+                                <label class="form-label" for="township">
+                                    鄉鎮市 <span class="required-star">*</span>
+                                </label>
+                                <select id="township" required 
+                                        class="form-input w-full px-4 text-slate-700">
+                                    <option value="">請選擇鄉鎮市</option>
+                                </select>
+                                <p id="township-error" class="error-text hidden"></p>
+                            </div>
+                            
+                            <!-- 校名 -->
+                            <div>
+                                <label class="form-label" for="school">
+                                    校名 <span class="required-star">*</span>
+                                </label>
+                                <select id="school" required disabled
+                                        class="form-input w-full px-4 text-slate-700">
+                                    <option value="">請先選擇鄉鎮市</option>
+                                </select>
+                                <p id="school-error" class="error-text hidden"></p>
+                            </div>
+                        </div>
+
+                        <!-- Name + Title -->
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
+                            <div class="md:col-span-3">
+                                <label class="form-label" for="name">
+                                    姓名 <span class="required-star">*</span>
+                                </label>
+                                <input type="text" id="name" required placeholder="請輸入真實姓名"
+                                       class="form-input w-full px-4 text-slate-700">
+                                <p id="name-error" class="error-text hidden"></p>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="form-label" for="title">
+                                    職稱 <span class="required-star">*</span>
+                                </label>
+                                <select id="title" required class="form-input w-full px-4 text-slate-700">
+                                    <option value="">請選擇職稱</option>
+                                    <option value="校長">校長</option>
+                                    <option value="主任">主任</option>
+                                    <option value="教師">教師</option>
+                                    <option value="處室人員">處室人員</option>
+                                </select>
+                                <p id="title-error" class="error-text hidden"></p>
+                            </div>
+                        </div>
+
+                        <!-- Phone + Email -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="form-label" for="phone">
+                                    手機號碼 <span class="required-star">*</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="tel" id="phone" required maxlength="12" placeholder="0912-345-678"
+                                           class="form-input w-full px-4 text-slate-700 pr-12"
+                                           oninput="formatPhoneNumber(this)">
+                                    <div class="absolute right-3 top-3.5 text-emerald-500">
+                                        <i class="fa-solid fa-mobile-screen-button"></i>
+                                    </div>
+                                </div>
+                                <div class="field-hint">格式範例：0912-345-678（10碼數字）</div>
+                                <p id="phone-error" class="error-text hidden"></p>
+                            </div>
+                            
+                            <div>
+                                <label class="form-label" for="email">
+                                    Email <span class="text-xs text-slate-400 font-normal">（選填）</span>
+                                </label>
+                                <input type="email" id="email" placeholder="example@school.edu.tw"
+                                       class="form-input w-full px-4 text-slate-700">
+                                <div class="field-hint">Email 為選填。之後可用姓名於「查詢我的填報」查看紀錄</div>
+                                <p id="email-error" class="error-text hidden"></p>
+                            </div>
+                        </div>
+
+                        <!-- Stay Count + Source + Reason -->
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-2">
+                            <div class="md:col-span-4">
+                                <label class="form-label" for="stay_count">
+                                    留宿人數 <span class="required-star">*</span>
+                                </label>
+                                <div class="flex items-center gap-x-2">
+                                    <input type="number" id="stay_count" required min="0" step="1" value="0"
+                                           class="form-input w-24 px-4 text-center font-mono text-lg"
+                                           onchange="handleStayCountChange()">
+                                    <div class="text-xs text-slate-500 leading-tight">人<br><span class="text-emerald-600">0 = 無留宿</span></div>
+                                </div>
+                                <p id="stay_count-error" class="error-text hidden"></p>
+                            </div>
+
+                            <div class="md:col-span-8">
+                                <label class="form-label" id="stay_source-label">
+                                    留宿人員來源
+                                </label>
+                                <div class="flex flex-wrap gap-2" id="stay_source-group">
+                                    <label class="flex items-center gap-x-2 px-3 py-2 border rounded-xl cursor-pointer hover:bg-slate-50 text-sm">
+                                        <input type="radio" name="stay_source" value="校內師生" class="accent-blue-600">
+                                        <span><i class="fa-solid fa-school text-blue-500 mr-1"></i>校內師生</span>
+                                    </label>
+                                    <label class="flex items-center gap-x-2 px-3 py-2 border rounded-xl cursor-pointer hover:bg-slate-50 text-sm">
+                                        <input type="radio" name="stay_source" value="校外營隊" class="accent-blue-600">
+                                        <span><i class="fa-solid fa-people-group text-emerald-500 mr-1"></i>校外營隊</span>
+                                    </label>
+                                    <label class="flex items-center gap-x-2 px-3 py-2 border rounded-xl cursor-pointer hover:bg-slate-50 text-sm">
+                                        <input type="radio" name="stay_source" value="校內師生+校外營隊" class="accent-blue-600">
+                                        <span><i class="fa-solid fa-users text-amber-500 mr-1"></i>兩者皆有</span>
+                                    </label>
+                                </div>
+                                <div class="field-hint">請區分留宿人員來源，以利統計</div>
+                                <p id="stay_source-error" class="error-text hidden"></p>
+                            </div>
+
+                            <div class="md:col-span-12">
+                                <label class="form-label" id="reason-label">
+                                    留宿原因調查（可複選）
+                                </label>
+                                <div id="reason-options" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    <!-- 動態產生 checkboxes -->
+                                </div>
+                                <div class="mt-2 hidden" id="reason-other-wrap">
+                                    <input type="text" id="reason_other" placeholder="請說明其它原因"
+                                           class="form-input w-full px-4 text-slate-700 text-sm">
+                                </div>
+                                <div class="field-hint">留宿人數大於 0 時請至少勾選一項</div>
+                                <p id="reason-error" class="error-text hidden"></p>
+
+                                <div class="mt-3">
+                                    <label class="form-label text-sm" for="reason_remark">備註（選填，限 100 字內）</label>
+                                    <textarea id="reason_remark" maxlength="100" rows="2"
+                                              placeholder="可補充說明留宿原因或其他事項"
+                                              class="form-input w-full px-4 py-2 text-slate-700 text-sm"
+                                              oninput="document.getElementById('reason_remark_count').textContent = this.value.length"></textarea>
+                                    <div class="field-hint text-right">
+                                        <span id="reason_remark_count">0</span>/100
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 物資提供狀況 -->
+                        <div id="supplies-block" class="mb-2 p-4 border border-slate-200 rounded-xl bg-slate-50 hidden">
+                            <label class="form-label mb-2 block">留宿期間物資提供狀況 <span class="required-star">*</span></label>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div>
+                                    <div class="text-xs text-slate-600 mb-1"><i class="fa-solid fa-droplet text-blue-500 mr-1"></i>飲用水</div>
+                                    <select id="supplies_water" class="form-input w-full px-3 text-sm text-slate-700">
+                                        <option value="">請選擇</option>
+                                        <option value="正常">正常</option>
+                                        <option value="異常">異常</option>
+                                        <option value="不適用">不適用</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-600 mb-1"><i class="fa-solid fa-utensils text-amber-500 mr-1"></i>糧食</div>
+                                    <select id="supplies_food" class="form-input w-full px-3 text-sm text-slate-700">
+                                        <option value="">請選擇</option>
+                                        <option value="正常">正常</option>
+                                        <option value="異常">異常</option>
+                                        <option value="不適用">不適用</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-600 mb-1"><i class="fa-solid fa-lightbulb text-yellow-500 mr-1"></i>基本照明</div>
+                                    <select id="supplies_lighting" class="form-input w-full px-3 text-sm text-slate-700">
+                                        <option value="">請選擇</option>
+                                        <option value="正常">正常</option>
+                                        <option value="異常">異常</option>
+                                        <option value="不適用">不適用</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p id="supplies-error" class="error-text hidden mt-2"></p>
+                            <div class="field-hint mt-2">留宿人數大於 0 時請填寫各項物資提供狀況</div>
+                        </div>
+
+
+                        <div class="pt-4 flex flex-col-reverse md:flex-row gap-3">
+                            <button type="button" onclick="resetForm()"
+                                    class="flex-1 md:flex-none px-6 py-3 text-sm font-medium text-slate-600 hover:text-slate-800 border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors">
+                                <i class="fa-solid fa-undo mr-2"></i>清除重填
+                            </button>
+                            
+                            <button type="submit"
+                                    class="flex-1 md:flex-none px-8 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 transition-all text-white font-semibold rounded-xl flex items-center justify-center gap-x-2 shadow-sm">
+                                <span>送出填報資料</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                        
+                        <p class="text-center text-[11px] text-slate-400 mt-5">送出前將顯示確認對話框，請再次核對資料</p>
+                    </form>
+                </div>
+
+                <!-- CLOSED STATE -->
+                <div id="form-closed-content" class="hidden py-10">
+                    <div class="text-center">
+                        <div class="mx-auto w-16 h-16 bg-amber-100 rounded-2xl flex items-center justify-center mb-5">
+                            <i class="fa-solid fa-lock text-3xl text-amber-600"></i>
+                        </div>
+                        <h3 class="text-2xl font-semibold text-slate-700 tracking-tight">填報已截止</h3>
+                        <p class="mt-3 text-slate-500 max-w-xs mx-auto">感謝各位教職員工的配合與支持。<br>如有緊急留宿需求，請直接聯絡南投縣教育處。</p>
+                        
+                        <div class="mt-6 inline-flex items-center text-xs bg-white border border-amber-200 text-amber-700 px-4 h-9 rounded-full">
+                            <i class="fa-solid fa-info-circle mr-2"></i>
+                            <span>管理員可於後台重新開放填報</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-4 text-xs text-slate-400">
+                資料僅供南投縣教育處內部使用 • 本機測試版
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN VIEW -->
+    <div id="admin-view" class="hidden max-w-screen-xl mx-auto px-6 pb-16">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h2 class="text-2xl font-semibold tracking-tight text-slate-800">後台管理系統</h2>
+                <p class="text-sm text-slate-500">填報名單、統計與資料維護</p>
+            </div>
+            <div class="flex items-center gap-x-3">
+                <button onclick="toggleRegistrationOpen()" id="toggle-open-btn"
+                        class="px-5 h-10 text-sm font-medium flex items-center gap-x-2 rounded-xl border transition-colors">
+                    <!-- dynamic content via JS -->
+                </button>
+                
+                <button onclick="exportToXLSX()"
+                        class="px-5 h-10 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-x-2 rounded-xl transition-colors">
+                    <i class="fa-solid fa-file-export"></i>
+                    <span>匯出 Excel</span>
+                </button>
+
+                <button onclick="dedupeRegistrations()"
+                        class="px-5 h-10 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 text-sm font-medium flex items-center gap-x-2 rounded-xl transition-colors">
+                    <i class="fa-solid fa-broom"></i>
+                    <span>清除重複學校</span>
+                </button>
+
+                <button onclick="editStayPeriod()"
+                        class="px-5 h-10 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-x-2 rounded-xl transition-colors">
+                    <i class="fa-regular fa-calendar"></i>
+                    <span>設定留宿期間</span>
+                </button>
+
+                <button onclick="deleteAllRegistrations()"
+                        class="px-5 h-10 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-sm font-medium flex items-center gap-x-2 rounded-xl transition-colors">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>一鍵刪除全部</span>
+                
+                <button onclick="showAddModal()"
+                        class="px-5 h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium flex items-center gap-x-2 rounded-xl transition-colors shadow-sm">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>手動新增</span>
+                </button>
+                
+                <button onclick="logoutAdmin()"
+                        class="px-4 h-10 text-sm font-medium text-slate-500 hover:text-red-600 flex items-center gap-x-1.5 transition-colors">
+                    <i class="fa-solid fa-sign-out-alt"></i>
+                    <span class="hidden md:inline">登出</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8" id="stats-container">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Top Reasons & Township Stats -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-8">
+            <!-- Top 3 Reasons -->
+            <div class="lg:col-span-2 section-card bg-white p-5 border border-slate-100">
+                <div class="flex items-center gap-x-2 mb-4 px-1">
+                    <i class="fa-solid fa-chart-bar text-blue-600"></i>
+                    <h4 class="font-semibold text-slate-700">前 3 大留宿原因</h4>
+                </div>
+                <div id="top-reasons-container" class="space-y-2 min-h-[92px]">
+                    <!-- JS populated -->
+                </div>
+            </div>
+            
+            <!-- Township Stay Counts -->
+            <div class="lg:col-span-3 section-card bg-white p-5 border border-slate-100">
+                <div class="flex items-center gap-x-2 mb-4 px-1">
+                    <i class="fa-solid fa-map-marker-alt text-blue-600"></i>
+                    <h4 class="font-semibold text-slate-700">各鄉鎮留宿人數統計</h4>
+                </div>
+                <div id="township-stats-container" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-1 text-sm">
+                    <!-- JS populated -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 統計圖表視覺化 -->
+        <div class="mb-8">
+            <div class="flex items-center gap-x-2 mb-4 px-1">
+                <i class="fa-solid fa-chart-pie text-blue-600"></i>
+                <h4 class="font-semibold text-slate-700">統計圖表</h4>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- 留宿比例 Doughnut -->
+                <div class="section-card bg-white p-5 border border-slate-100">
+                    <h5 class="text-sm font-medium text-slate-600 mb-3 px-1">留宿 vs 無留宿 填報比例</h5>
+                    <div class="relative h-[260px] flex items-center justify-center">
+                        <canvas id="stay-proportion-chart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- 各鄉鎮留宿人數 Bar Chart -->
+                <div class="section-card bg-white p-5 border border-slate-100">
+                    <h5 class="text-sm font-medium text-slate-600 mb-3 px-1">各鄉鎮留宿人數分布</h5>
+                    <div class="relative h-[260px]">
+                        <canvas id="township-stay-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 留宿原因分析（文字雲 + 更多分析） -->
+        <div class="mb-8">
+            <div class="flex items-center gap-x-2 mb-4 px-1">
+                <i class="fa-solid fa-cloud text-blue-600"></i>
+                <h4 class="font-semibold text-slate-700">留宿原因分析</h4>
+            </div>
+            
+            <div class="section-card bg-white p-6 border border-slate-100">
+                <div class="mb-4">
+                    <div class="text-sm font-medium text-slate-600 mb-2">留宿原因文字雲（依出現頻率調整大小）</div>
+                    <div id="reason-wordcloud" 
+                         class="min-h-[110px] p-4 bg-slate-50 rounded-2xl flex flex-wrap gap-x-3 gap-y-2 items-center">
+                        <!-- JS 動態產生文字雲 -->
+                    </div>
+                </div>
+                
+                <div class="text-[10px] text-slate-400 px-1">
+                    字體越大代表該原因被填寫的次數越多。僅顯示有填寫原因的填報。
+                </div>
+            </div>
+        </div>
+
+        <!-- 未填報學校 -->
+        <div class="mb-8">
+            <div class="flex items-center gap-x-2 mb-4 px-1">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                <h4 class="font-semibold text-slate-700">未填報學校</h4>
+                <span id="missing-total-badge" class="inline-flex items-center justify-center text-xs font-mono bg-amber-50 border border-amber-200 text-amber-700 h-5 min-w-[22px] px-1.5 rounded-full"></span>
+                <span class="text-xs text-slate-400">依鄉鎮市列出尚未填報之學校（以校名比對）</span>
+            </div>
+            <div id="missing-schools-container"
+                 class="section-card bg-white p-5 border border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- JS populated -->
+            </div>
+        </div>
+
+        <!-- Registrations Table -->
+        <div class="section-card bg-white border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b flex items-center justify-between bg-slate-50">
+                <div class="font-semibold text-slate-700 flex items-center gap-x-2">
+                    <span>填報名單</span>
+                    <span id="total-count-badge" 
+                          class="inline-flex items-center justify-center text-xs font-mono bg-white border border-slate-200 text-slate-500 h-5 min-w-[22px] px-1.5 rounded-full"></span>
+                </div>
+                <div class="text-xs text-slate-400">依填報時間由新到舊排序</div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full admin-table">
+                    <thead>
+                        <tr class="border-b border-slate-200">
+                            <th class="px-5 py-3 text-left w-28">填報時間</th>
+                            <th class="px-4 py-3 text-left">鄉鎮市</th>
+                            <th class="px-4 py-3 text-left">校名</th>
+                            <th class="px-4 py-3 text-left">姓名</th>
+                            <th class="px-4 py-3 text-left w-16">職稱</th>
+                            <th class="px-4 py-3 text-left">手機號碼</th>
+                            <th class="px-4 py-3 text-left">Email</th>
+                            <th class="px-3 py-3 text-center w-16">留宿<br>人數</th>
+                            <th class="px-3 py-3 text-center w-24">人員來源</th>
+                            <th class="px-4 py-3 text-left min-w-[160px]">留宿原因</th>
+                            <th class="px-3 py-3 text-center w-32">物資狀況<br><span class="text-[10px] text-slate-400">水／糧／燈</span></th>
+                            <th class="px-4 py-3 text-center w-24">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="registrations-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Populated dynamically by renderAdminTable() -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="px-6 py-3 bg-slate-50 text-xs text-slate-400 flex items-center justify-between">
+                <div>資料儲存於後端資料庫，跨裝置即時同步</div>
+                <div class="hidden md:block">全縣管理者共用資料</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" onclick="if (event.target.id === 'confirm-modal') hideConfirmModal()" 
+         class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden">
+            
+            <div class="px-6 pt-6 pb-4">
+                <div class="flex items-start gap-x-3">
+                    <div class="w-9 h-9 rounded-2xl bg-blue-100 flex-shrink-0 flex items-center justify-center">
+                        <i class="fa-solid fa-clipboard-check text-blue-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-xl tracking-tight">確認填報資料</h3>
+                        <p class="text-sm text-slate-500 mt-0.5">請仔細核對以下資訊，確認無誤後送出</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 bg-slate-50 border-y text-sm" id="confirm-summary">
+                <!-- Populated by JS -->
+            </div>
+            
+            <div class="px-6 py-5 flex gap-x-3">
+                <button onclick="hideConfirmModal()" 
+                        class="flex-1 py-3 text-sm font-medium border border-slate-200 hover:bg-slate-50 rounded-2xl transition-colors">
+                    返回修改
+                </button>
+                <button onclick="confirmAndSubmit()" 
+                        class="flex-1 py-3 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-2xl transition-colors">
+                    確認送出
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="admin-login-modal" onclick="if (event.target.id === 'admin-login-modal') hideAdminLoginModal()" 
+         class="hidden fixed inset-0 bg-black/60 backdrop-blur z-[110] flex items-center justify-center p-4">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-white w-full max-w-sm rounded-3xl shadow-2xl p-7">
+            
+            <div class="text-center mb-6">
+                <div class="mx-auto w-12 h-12 bg-slate-800 rounded-2xl flex items-center justify-center mb-4">
+                    <i class="fa-solid fa-user-shield text-white text-2xl"></i>
+                </div>
+                <h3 class="font-semibold text-xl">管理員登入</h3>
+                <p class="text-xs text-slate-500 mt-1">請輸入後台密碼</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <input type="password" id="admin-password" placeholder="請輸入密碼"
+                           class="form-input w-full px-4 text-center tracking-[4px] text-lg font-mono"
+                           onkeyup="if (event.key === 'Enter') attemptAdminLogin()">
+                    <p id="login-error" class="text-red-500 text-xs text-center mt-2 hidden">密碼錯誤，請重新輸入</p>
+                </div>
+                
+                <div class="flex gap-x-3">
+                    <button onclick="hideAdminLoginModal()" 
+                            class="flex-1 py-3 text-sm border rounded-2xl hover:bg-slate-50">取消</button>
+                    <button onclick="attemptAdminLogin()" 
+                            class="flex-1 py-3 text-sm font-semibold bg-slate-800 hover:bg-black text-white rounded-2xl">登入後台</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add / Edit Modal -->
+    <div id="crud-modal" onclick="if (event.target.id === 'crud-modal') hideCrudModal()" 
+         class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-white w-full max-w-[620px] rounded-3xl shadow-xl max-h-[92vh] overflow-hidden flex flex-col">
+            
+            <div class="px-6 py-4 border-b flex items-center justify-between flex-shrink-0">
+                <h3 id="crud-modal-title" class="font-semibold text-lg">新增填報資料</h3>
+                <button onclick="hideCrudModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-auto flex-1" style="max-height: calc(92vh - 140px)">
+                <form id="crud-form" onsubmit="handleCrudSubmit(event)">
+                    <input type="hidden" id="crud-id">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+                        <!-- Township -->
+                        <div>
+                            <label class="form-label text-xs">鄉鎮市 <span class="required-star">*</span></label>
+                            <select id="crud-township" required class="form-input w-full px-3 text-sm" onchange="handleCrudTownshipChange()">
+                                <option value="">請選擇</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label text-xs">校名 <span class="required-star">*</span></label>
+                            <select id="crud-school" required class="form-input w-full px-3 text-sm">
+                                <option value="">請先選鄉鎮市</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="form-label text-xs">姓名 <span class="required-star">*</span></label>
+                            <input type="text" id="crud-name" required class="form-input w-full px-3 text-sm">
+                        </div>
+                        <div>
+                            <label class="form-label text-xs">職稱 <span class="required-star">*</span></label>
+                            <select id="crud-title" required class="form-input w-full px-3 text-sm">
+                                <option value="">請選擇</option>
+                                <option value="校長">校長</option>
+                                <option value="主任">主任</option>
+                                <option value="教師">教師</option>
+                                <option value="處室人員">處室人員</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="form-label text-xs">手機號碼 <span class="required-star">*</span></label>
+                            <input type="tel" id="crud-phone" required maxlength="12" class="form-input w-full px-3 text-sm" oninput="formatPhoneNumber(this)">
+                        </div>
+                        <div>
+                            <label class="form-label text-xs">Email <span class="required-star">*</span></label>
+                            <input type="email" id="crud-email" required class="form-input w-full px-3 text-sm">
+                        </div>
+                        
+                        <div>
+                            <label class="form-label text-xs">留宿人數 <span class="required-star">*</span></label>
+                            <input type="number" id="crud-stay_count" required min="0" step="1" value="0" 
+                                   class="form-input w-full px-3 text-sm" onchange="handleCrudStayChange()">
+                        </div>
+                        <div>
+                            <label class="form-label text-xs">人員來源</label>
+                            <select id="crud-stay_source" class="form-input w-full px-3 text-sm">
+                                <option value="">請選擇</option>
+                                <option value="校內師生">校內師生</option>
+                                <option value="校外營隊">校外營隊</option>
+                                <option value="校內師生+校外營隊">兩者皆有</option>
+                            </select>
+                        <div class="md:col-span-2">
+                            <label class="form-label text-xs" id="crud-reason-label">留宿原因</label>
+                            <textarea id="crud-reason" rows="2" class="form-input w-full px-3 py-2.5 text-sm resize-y"></textarea>
+                        <div class="md:col-span-2" id="crud-supplies-block">
+                            <label class="form-label text-xs">留宿期間物資提供狀況</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <select id="crud-supplies_water" class="form-input w-full px-2 text-sm">
+                                    <option value="">飲用水</option>
+                                    <option value="正常">飲用水：正常</option>
+                                    <option value="異常">飲用水：異常</option>
+                                    <option value="不適用">飲用水：不適用</option>
+                                </select>
+                                <select id="crud-supplies_food" class="form-input w-full px-2 text-sm">
+                                    <option value="">糧食</option>
+                                    <option value="正常">糧食：正常</option>
+                                    <option value="異常">糧食：異常</option>
+                                    <option value="不適用">糧食：不適用</option>
+                                </select>
+                                <select id="crud-supplies_lighting" class="form-input w-full px-2 text-sm">
+                                    <option value="">基本照明</option>
+                                    <option value="正常">照明：正常</option>
+                                    <option value="異常">照明：異常</option>
+                                    <option value="不適用">照明：不適用</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="px-6 py-4 border-t flex-shrink-0 flex gap-x-3 justify-end bg-slate-50">
+                <button type="button" onclick="hideCrudModal()" 
+                        class="px-6 py-2.5 text-sm font-medium border rounded-2xl hover:bg-white">取消</button>
+                <button type="button" onclick="submitCrudForm()" 
+                        class="px-8 py-2.5 text-sm font-semibold bg-blue-600 text-white rounded-2xl hover:bg-blue-700">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[200] flex flex-col gap-y-2"></div>
+
+    <script>
+        // ==================== DATA & CONFIG ====================
+        const SCHOOLS_BY_TOWNSHIP = {
+            "中寮鄉": ["中寮國小", "中寮國中", "永和國小", "永康國小", "永樂國小", "至誠國小", "清水國小", "爽文國小", "爽文國中", "廣福國小"],
+            "仁愛鄉": ["力行國小", "中正國小", "互助國小", "仁愛國小", "仁愛國中", "法治國小", "南豐國小", "春陽國小", "紅葉國小", "清境國小", "都達國小", "發祥國小", "萬豐國小", "德鹿谷國小", "親愛國小", "廬山國小"],
+            "水里鄉": ["水里國小", "水里國中", "民和國小", "民和國中", "永興國小", "成城國小", "郡坑國小", "新興國小"],
+            "名間鄉": ["三光國中", "弓鞋國小", "中山國小", "田豐國小", "名崗國小", "名間國小", "名間國中", "新民國小", "新街國小", "僑興國小"],
+            "竹山鎮": ["中州國小", "中和國小", "竹山國小", "竹山國中", "秀林國小", "延平國小", "延和國中", "社寮國小", "社寮國中", "前山國小", "桶頭國小", "雲林國小", "瑞竹國小", "過溪國小", "鯉魚國小"],
+            "信義鄉": ["人和國小", "久美國小", "同富國小", "同富國中", "地利國小", "希娜巴嵐國小", "東埔國小", "信義國小", "信義國中", "桐林國小", "隆華國小", "愛國國小", "潭南國小", "豐丘國小", "雙龍國小", "羅娜國小"],
+            "南投市": ["千秋國小", "中興國中", "文山國小", "平和國小", "光復國小", "光華國小", "光榮國小", "西嶺國小", "南投國小", "南投國中", "南崗國中", "康壽國小", "新豐國小", "僑建國小", "嘉和國小", "漳和國小", "漳興國小", "鳳鳴國中", "德興國小", "營北國中", "營盤國小"],
+            "埔里鎮": ["大成國小", "大成國中", "中峰國小", "太平國小", "水尾國小", "史港國小", "宏仁國中", "育英國小", "忠孝國小", "南光國小", "埔里國小", "埔里國中", "桃源國小", "愛蘭國小", "溪南國小", "麒麟國小"],
+            "草屯鎮": ["土城國小", "中原國小", "日新國中", "北投國小", "平林國小", "旭光高中", "坪頂國小", "炎峰國小", "虎山國小", "草屯國小", "草屯國中", "富功國小", "敦和國小", "新庄國小", "僑光國小", "碧峰國小", "雙冬國小"],
+            "國姓鄉": ["北山國小", "北山國中", "北梅國中", "北港國小", "育樂國小", "長流國小", "長福國小", "南港國小", "乾峰國小", "國姓國小", "國姓國中", "福龜國小"],
+            "魚池鄉": ["五城國小", "伊達邵國小", "共和國小", "明潭國小", "明潭國中", "東光國小", "魚池國小", "魚池國中", "新城國小", "頭社國小"],
+            "鹿谷鄉": ["內湖國小", "文昌國小", "秀峰國小", "初鄉國小", "鹿谷國小", "鹿谷國中", "瑞田國小", "鳳凰國小", "廣興國小"],
+            "集集鎮": ["永昌國小", "和平國小", "集集國小", "集集國中", "隘寮國小"]
+        };
+
+        const TOWNSHIP_ORDER = Object.keys(SCHOOLS_BY_TOWNSHIP);
+
+        const ADMIN_PASSWORD = "1009";
+        let currentEditId = null;
+
+        // 留宿原因調查表選項（選項／說明）
+        const REASON_OPTIONS = [
+            { label: "交通中斷，無法返家", desc: "道路、橋梁封閉或山區聯外受阻" },
+            { label: "教職員居住校內宿舍", desc: "含外縣市通勤者" },
+            { label: "住宿型校隊或體育班學生", desc: "平日即住校的校隊、體育班" },
+            { label: "防颱值勤或校園巡守", desc: "校安值勤、抽水、巡查" },
+            { label: "學校開設避難收容處所", desc: "收容支援人員或撤離安置者" },
+            { label: "校外團體滯留", desc: "營隊、比賽、借用場地的團體" },
+            { label: "其它", desc: "上述以外的原因，請於下方說明" }
+        ];
+        const OTHER_REASON = "其它";
+
+        function getStayPeriod() {
+            return localStorage.getItem('typhoon_stay_period') || '';
+        }
+        function setStayPeriod(v) {
+            localStorage.setItem('typhoon_stay_period', v || '');
+        }
+        function applyStayPeriodDisplay() {
+            const p = getStayPeriod();
+            const heroEl = document.getElementById('hero-stay-period');
+            if (heroEl) heroEl.textContent = p ? `留宿期間：${p}` : '尚未設定留宿期間';
+        }
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = type === 'success' 
+                ? 'bg-emerald-600 text-white' 
+                : type === 'error' 
+                    ? 'bg-red-600 text-white' 
+                    : 'bg-slate-700 text-white';
+            
+            toast.className = `px-5 py-3 rounded-2xl shadow-xl flex items-center gap-x-3 max-w-xs ${colors} animate-[fadeIn_0.2s_ease]`;
+            toast.innerHTML = `
+                <div class="flex-1 text-sm">${message}</div>
+                <button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                if (toast.parentElement) toast.parentElement.removeChild(toast);
+            }, 3800);
+        }
+
+        function getRegistrations() {
+            const data = localStorage.getItem('typhoon_registrations');
+            return data ? JSON.parse(data) : [];
+        }
+
+        function saveRegistrations(registrations) {
+            localStorage.setItem('typhoon_registrations', JSON.stringify(registrations));
+        }
+
+        function getIsOpen() {
+            const val = localStorage.getItem('typhoon_form_open');
+            return val === null ? true : val === 'true';
+        }
+
+        function setIsOpen(isOpen) {
+            localStorage.setItem('typhoon_form_open', isOpen);
+        }
+
+        function formatDateTime(isoString) {
+            if (!isoString) return '-';
+            const date = new Date(isoString);
+            return date.toLocaleString('zh-TW', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).replace(/\//g, '/');
+        }
+
+        // ==================== FORM LOGIC ====================
+        function populateTownshipDropdown() {
+            const select = document.getElementById('township');
+            select.innerHTML = '<option value="">請選擇鄉鎮市</option>';
+            
+            TOWNSHIP_ORDER.forEach(town => {
+                const option = document.createElement('option');
+                option.value = town;
+                option.textContent = town;
+                select.appendChild(option);
+            });
+        }
+
+        function handleTownshipChange() {
+            const township = document.getElementById('township').value;
+            const schoolSelect = document.getElementById('school');
+            const errorEl = document.getElementById('school-error');
+            
+            schoolSelect.innerHTML = '<option value="">請選擇校名</option>';
+            errorEl.classList.add('hidden');
+            
+            if (township && SCHOOLS_BY_TOWNSHIP[township]) {
+                SCHOOLS_BY_TOWNSHIP[township].forEach(school => {
+                    const opt = document.createElement('option');
+                    opt.value = school;
+                    opt.textContent = school;
+                    schoolSelect.appendChild(opt);
+                });
+                schoolSelect.disabled = false;
+            } else {
+                schoolSelect.disabled = true;
+            }
+        }
+
+        function formatPhoneNumber(input) {
+            let digits = input.value.replace(/\D/g, '').slice(0, 10);
+            
+            let formatted = digits;
+            if (digits.length > 4) {
+                formatted = digits.slice(0, 4) + '-' + digits.slice(4);
+            }
+            if (digits.length > 7) {
+                formatted = formatted.slice(0, 8) + '-' + formatted.slice(8);
+            }
+            
+            input.value = formatted;
+        }
+
+        function renderReasonOptions() {
+            const box = document.getElementById('reason-options');
+            if (!box) return;
+            box.innerHTML = REASON_OPTIONS.map((opt) => `
+                <label class="flex items-start gap-x-2 px-3 py-2 border rounded-xl cursor-pointer hover:bg-slate-50 text-sm">
+                    <input type="checkbox" name="reason_opt" value="${opt.label}" class="accent-blue-600 mt-1" onchange="handleReasonOtherToggle()">
+                    <span>
+                        <span class="block font-medium text-slate-800">${opt.label}</span>
+                        <span class="block text-xs text-slate-500 mt-0.5">${opt.desc}</span>
+                    </span>
+                </label>
+            `).join('');
+        }
+        function handleReasonOtherToggle() {
+            const boxes = document.querySelectorAll('#reason-options input[name="reason_opt"]');
+            const otherWrap = document.getElementById('reason-other-wrap');
+            let showOther = false;
+            boxes.forEach(cb => { if (cb.checked && cb.value === OTHER_REASON) showOther = true; });
+            if (otherWrap) otherWrap.classList.toggle('hidden', !showOther);
+        }
+        function getReasonValue() {
+            const picked = Array.from(document.querySelectorAll('#reason-options input[name="reason_opt"]:checked')).map(cb => cb.value);
+            const otherText = (document.getElementById('reason_other')?.value || '').trim();
+            const out = picked.map(v => (v === OTHER_REASON && otherText) ? `${OTHER_REASON}：${otherText}` : v);
+            let base = out.join('、');
+            const remark = (document.getElementById('reason_remark')?.value || '').trim().slice(0, 100);
+            if (remark) base = base ? `${base}（備註：${remark}）` : `備註：${remark}`;
+            return base;
+        }
+        function setReasonValue(str) {
+            const boxes = document.querySelectorAll('#reason-options input[name="reason_opt"]');
+            const otherInput = document.getElementById('reason_other');
+            boxes.forEach(cb => cb.checked = false);
+            if (otherInput) otherInput.value = '';
+            if (!str) { handleReasonOtherToggle(); return; }
+            const parts = String(str).split(/[、,]/).map(s => s.trim()).filter(Boolean);
+            parts.forEach(p => {
+                if (p.startsWith(OTHER_REASON) || p.startsWith('其他特殊原因')) {
+                    const cb = Array.from(boxes).find(b => b.value === OTHER_REASON);
+                    if (cb) cb.checked = true;
+                    const idx = p.indexOf('：');
+                    if (idx !== -1 && otherInput) otherInput.value = p.slice(idx + 1).trim();
+                } else {
+                    const cb = Array.from(boxes).find(b => b.value === p);
+                    if (cb) cb.checked = true;
+                }
+            });
+            handleReasonOtherToggle();
+        }
+
+        function handleStayCountChange() {
+            const stayInput = document.getElementById('stay_count');
+            const reasonLabel = document.getElementById('reason-label');
+            const reasonBox = document.getElementById('reason-options');
+            const count = parseInt(stayInput.value) || 0;
+            const suppliesBlock = document.getElementById('supplies-block');
+            if (count > 0) {
+                if (reasonLabel) reasonLabel.innerHTML = `留宿原因調查（可複選） <span class="required-star">*</span>`;
+                if (reasonBox) reasonBox.querySelectorAll('input').forEach(i => i.disabled = false);
+                if (suppliesBlock) suppliesBlock.classList.remove('hidden');
+            } else {
+                if (reasonLabel) reasonLabel.innerHTML = `留宿原因調查（可複選）`;
+                if (reasonBox) reasonBox.querySelectorAll('input').forEach(i => i.disabled = true);
+                if (suppliesBlock) suppliesBlock.classList.add('hidden');
+            }
+        }
+
+        function validateForm() {
+            let isValid = true;
+            
+            // Clear all errors first
+            document.querySelectorAll('.error-text').forEach(el => el.classList.add('hidden'));
+            
+            // Township
+            const township = document.getElementById('township').value;
+            if (!township) {
+                showFieldError('township', '請選擇鄉鎮市');
+                isValid = false;
+            }
+            
+            // School
+            const school = document.getElementById('school').value;
+            if (!school) {
+                showFieldError('school', '請選擇校名');
+                isValid = false;
+            }
+            
+            // Name
+            const name = document.getElementById('name').value.trim();
+            if (!name) {
+                showFieldError('name', '請輸入姓名');
+                isValid = false;
+            }
+            
+            // Title
+            const title = document.getElementById('title').value;
+            if (!title) {
+                showFieldError('title', '請選擇職稱');
+                isValid = false;
+            }
+            
+            // Phone
+            const phone = document.getElementById('phone').value.trim();
+            if (!phone) {
+                showFieldError('phone', '請輸入手機號碼');
+                isValid = false;
+            } else if (!/^\d{4}-\d{3}-\d{3}$/.test(phone)) {
+                showFieldError('phone', '手機格式錯誤，請輸入 09XX-XXX-XXX（共10碼）');
+                isValid = false;
+            }
+            
+            // Email (選填；填了才檢查格式)
+            const email = document.getElementById('email').value.trim();
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showFieldError('email', 'Email 格式不正確，請檢查是否缺少 @ 或網域');
+                isValid = false;
+            }
+            
+            // Stay count
+            const stayStr = document.getElementById('stay_count').value;
+            const stayCount = parseInt(stayStr);
+            if (stayStr === '' || isNaN(stayCount) || stayCount < 0) {
+                showFieldError('stay_count', '留宿人數請填寫 0 或正整數');
+                isValid = false;
+            }
+            
+            // Reason & Supplies & Source (conditional)
+            if (stayCount > 0) {
+                const anyChecked = document.querySelectorAll('#reason-options input[name="reason_opt"]:checked').length > 0;
+                if (!anyChecked) {
+                    showFieldError('reason', '留宿人數大於 0 時，請至少勾選一項留宿原因');
+                    isValid = false;
+                }
+                const src = document.querySelector('input[name="stay_source"]:checked');
+                if (!src) {
+                    showFieldError('stay_source', '請選擇留宿人員來源（校內師生 / 校外營隊 / 兩者皆有）');
+                    isValid = false;
+                }
+                const w = document.getElementById('supplies_water').value;
+                const f = document.getElementById('supplies_food').value;
+                const l = document.getElementById('supplies_lighting').value;
+                if (!w || !f || !l) {
+                    showFieldError('supplies', '留宿人數大於 0 時，物資提供狀況三項皆為必填');
+                    isValid = false;
+                }
+            }
+            
+            return isValid;
+        }
+
+        function showFieldError(fieldId, message) {
+            const errorEl = document.getElementById(fieldId + '-error');
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            if (!getIsOpen()) {
+                showToast('填報已截止，無法送出', 'error');
+                return;
+            }
+            
+            if (!validateForm()) {
+                showToast('請修正紅色錯誤提示後再送出', 'error');
+                return;
+            }
+
+            // 重複填報防呆：同鄉鎮 + 同校名（正規化後）已存在
+            const township = document.getElementById('township').value;
+            const school = document.getElementById('school').value;
+            const dup = getRegistrations().find(r =>
+                (r.township || '').trim() === township.trim() &&
+                normalizeSchoolName(r.school) === normalizeSchoolName(school)
+            );
+            if (dup) {
+                const ok = confirm(
+                    `⚠️ 此校已填報過\n\n` +
+                    `${dup.township} ${dup.school}\n` +
+                    `填報者：${dup.name}（${dup.title}）\n` +
+                    `填報時間：${formatDateTime(dup.created_at)}\n\n` +
+                    `按「確定」將覆蓋原資料\n按「取消」放棄本次送出（可用上方查詢功能檢視原資料）`
+                );
+                if (!ok) return;
+                window.__pendingOverrideId = dup.id;
+            } else {
+                window.__pendingOverrideId = null;
+            }
+
+            // Build summary for confirmation modal
+            showConfirmModal();
+        }
+
+        function showConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            const summary = document.getElementById('confirm-summary');
+            
+            const township = document.getElementById('township').value;
+            const school = document.getElementById('school').value;
+            const name = document.getElementById('name').value.trim();
+            const title = document.getElementById('title').value;
+            const phone = document.getElementById('phone').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const stayCount = parseInt(document.getElementById('stay_count').value) || 0;
+            const reason = getReasonValue();
+            const sw = document.getElementById('supplies_water').value;
+            const sf = document.getElementById('supplies_food').value;
+            const sl = document.getElementById('supplies_lighting').value;
+            const stSrcEl = document.querySelector('input[name="stay_source"]:checked');
+            const stSrc = stSrcEl ? stSrcEl.value : '';
+            const badge = (v) => {
+                const color = v === '正常' ? 'bg-emerald-100 text-emerald-700'
+                    : v === '異常' ? 'bg-red-100 text-red-700'
+                    : 'bg-slate-100 text-slate-600';
+                return `<span class="inline-block px-2 py-0.5 rounded-full text-xs ${color}">${v || '-'}</span>`;
+            };
+
+            summary.innerHTML = `
+                <dl class="grid grid-cols-1 gap-y-2.5 text-sm">
+                    <div class="flex justify-between border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500">鄉鎮市 / 校名</dt>
+                        <dd class="font-medium text-right">${township}　${school}</dd>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500">姓名 / 職稱</dt>
+                        <dd class="font-medium">${name}　<span class="text-blue-600">${title}</span></dd>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500">聯絡方式</dt>
+                        <dd class="font-medium text-right">${phone}<br><span class="text-xs text-slate-400">${email}</span></dd>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500">留宿人數</dt>
+                        <dd class="font-semibold text-lg text-blue-600">${stayCount} 人</dd>
+                    </div>
+                    ${stayCount > 0 && stSrc ? `
+                    <div class="flex justify-between border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500">留宿人員來源</dt>
+                        <dd class="font-medium text-blue-600">${stSrc}</dd>
+                    </div>` : ''}
+                    ${stayCount > 0 && reason ? `
+                    <div class="border-b border-slate-100 pb-2">
+                        <dt class="text-slate-500 text-xs mb-1">留宿原因</dt>
+                        <dd class="text-sm bg-white p-3 rounded-xl border text-slate-600">${reason}</dd>
+                    </div>` : ''}
+                    ${stayCount > 0 ? `
+                    <div>
+                        <dt class="text-slate-500 text-xs mb-1">物資提供狀況</dt>
+                        <dd class="flex flex-wrap gap-2 text-xs">
+                            <span>飲用水 ${badge(sw)}</span>
+                            <span>糧食 ${badge(sf)}</span>
+                            <span>基本照明 ${badge(sl)}</span>
+                        </dd>
+                    </div>` : ''}
+                </dl>
+            `;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        function confirmAndSubmit() {
+            hideConfirmModal();
+            
+            let registrations = getRegistrations();
+
+            // 若為覆蓋模式，先移除原資料
+            if (window.__pendingOverrideId != null) {
+                registrations = registrations.filter(r => r.id !== window.__pendingOverrideId);
+                window.__pendingOverrideId = null;
+            }
+
+            const newRecord = {
+                id: Date.now(),
+                township: document.getElementById('township').value,
+                school: document.getElementById('school').value,
+                name: document.getElementById('name').value.trim(),
+                title: document.getElementById('title').value,
+                phone: document.getElementById('phone').value.trim(),
+                email: document.getElementById('email').value.trim(),
+                stay_count: parseInt(document.getElementById('stay_count').value) || 0,
+                reason: getReasonValue(),
+                stay_source: (document.querySelector('input[name="stay_source"]:checked') || {}).value || '',
+                supplies_water: document.getElementById('supplies_water').value,
+                supplies_food: document.getElementById('supplies_food').value,
+                supplies_lighting: document.getElementById('supplies_lighting').value,
+                created_at: new Date().toISOString()
+            };
+            
+            registrations.unshift(newRecord); // newest first
+            saveRegistrations(registrations);
+            
+            showToast('填報成功！感謝您的登記', 'success');
+            
+            // Reset form
+            resetForm();
+            
+            // 更新前台公開統計（讓剛送出的人立刻看到最新數字）
+            renderPublicStats();
+            
+            // If admin is viewing, refresh table
+            if (!document.getElementById('admin-view').classList.contains('hidden')) {
+                renderAdminDashboard();
+            }
+        }
+
+        function resetForm() {
+            const form = document.getElementById('registration-form');
+            form.reset();
+            
+            // Reset dependent fields
+            document.getElementById('school').innerHTML = '<option value="">請先選擇鄉鎮市</option>';
+            document.getElementById('school').disabled = true;
+            
+            // Reset reason state
+            const reasonLabel = document.getElementById('reason-label');
+            if (reasonLabel) reasonLabel.innerHTML = `留宿原因調查（可複選）`;
+            setReasonValue('');
+            const rmk = document.getElementById('reason_remark'); if (rmk) rmk.value = '';
+            const rmkc = document.getElementById('reason_remark_count'); if (rmkc) rmkc.textContent = '0';
+            document.querySelectorAll('#reason-options input').forEach(i => i.disabled = true);
+            document.getElementById('supplies_water').value = '';
+            document.getElementById('supplies_food').value = '';
+            document.getElementById('supplies_lighting').value = '';
+            const suppliesBlock = document.getElementById('supplies-block');
+            if (suppliesBlock) suppliesBlock.classList.add('hidden');
+            
+            
+            // Clear errors
+            document.querySelectorAll('.error-text').forEach(el => el.classList.add('hidden'));
+            
+            // Set default stay to 0
+            document.getElementById('stay_count').value = '0';
+        }
+
+        function updateFormVisibility() {
+            const isOpen = getIsOpen();
+            const openContent = document.getElementById('form-open-content');
+            const closedContent = document.getElementById('form-closed-content');
+            
+            if (isOpen) {
+                openContent.classList.remove('hidden');
+                closedContent.classList.add('hidden');
+            } else {
+                openContent.classList.add('hidden');
+                closedContent.classList.remove('hidden');
+            }
+        }
+
+        // ==================== 前台公開統計 ====================
+        function renderPublicStats() {
+            const container = document.getElementById('public-stats');
+            if (!container) return;
+
+            const registrations = getRegistrations();
+            const totalRegistrations = registrations.length;
+            const totalStayPeople = registrations.reduce((sum, r) => sum + (r.stay_count || 0), 0);
+            const stayNeededCount = registrations.filter(r => (r.stay_count || 0) > 0).length;
+
+            // 計算有留宿的鄉鎮數
+            const townshipsWithStay = new Set(
+                registrations
+                    .filter(r => (r.stay_count || 0) > 0)
+                    .map(r => r.township)
+            ).size;
+
+            container.innerHTML = `
+                <div class="bg-white border border-slate-100 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500">已完成填報</div>
+                    <div class="text-2xl font-semibold text-slate-800 tracking-tighter">${totalRegistrations}<span class="text-xs text-slate-400 font-normal ml-1">筆</span></div>
+                </div>
+                <div class="bg-white border border-emerald-100 rounded-xl p-3">
+                    <div class="text-[11px] text-emerald-600">總留宿人數</div>
+                    <div class="text-2xl font-semibold text-emerald-700 tracking-tighter">${totalStayPeople}<span class="text-xs text-emerald-500 font-normal ml-1">人</span></div>
+                </div>
+                <div class="bg-white border border-amber-100 rounded-xl p-3">
+                    <div class="text-[11px] text-amber-600">需要留宿</div>
+                    <div class="text-2xl font-semibold text-amber-700 tracking-tighter">${stayNeededCount}<span class="text-xs text-amber-500 font-normal ml-1">筆</span></div>
+                </div>
+                <div class="bg-white border border-blue-100 rounded-xl p-3">
+                    <div class="text-[11px] text-blue-600">留宿鄉鎮數</div>
+                    <div class="text-2xl font-semibold text-blue-700 tracking-tighter">${townshipsWithStay}<span class="text-xs text-blue-500 font-normal ml-1">鄉鎮</span></div>
+                </div>
+            `;
+            renderPublicTownshipStats();
+            renderPublicTopReasons();
+            renderPublicSuppliesStats();
+            renderPublicMissingSchools();
+        }
+
+        function renderPublicMissingSchools() {
+            const container = document.getElementById('public-missing-schools');
+            const badge = document.getElementById('public-missing-total-badge');
+            if (!container) return;
+            const data = computeMissingSchools();
+            const totalMissing = data.reduce((s, d) => s + d.missing.length, 0);
+            if (badge) badge.textContent = totalMissing;
+            if (totalMissing === 0) {
+                container.innerHTML = `<div class="col-span-full text-sm text-emerald-600 text-center py-4">
+                    <i class="fa-solid fa-circle-check mr-1"></i> 所有學校皆已完成填報
+                </div>`;
+                return;
+            }
+            container.innerHTML = data
+                .filter(d => d.missing.length > 0)
+                .map(d => `
+                    <div class="border border-slate-100 rounded-2xl p-3 bg-slate-50">
+                        <div class="flex items-baseline justify-between mb-1.5">
+                            <div class="font-semibold text-slate-700 text-sm">${d.township}</div>
+                            <div class="text-xs font-mono text-amber-600">${d.missing.length} / ${d.total} 未填</div>
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            ${d.missing.map(s => `<span class="inline-block text-[11px] px-2 py-0.5 bg-white border border-amber-200 text-amber-700 rounded">${s}</span>`).join('')}
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+
+        function renderPublicTownshipStats() {
+            const el = document.getElementById('public-township-stats');
+            if (!el) return;
+            const regs = getRegistrations();
+            const map = {};
+            regs.forEach(r => {
+                if (!map[r.township]) map[r.township] = 0;
+                map[r.township] += (r.stay_count || 0);
+            });
+            const sorted = Object.entries(map).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
+            if (sorted.length === 0) {
+                el.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-4 text-center">尚無留宿資料</div>`;
+                return;
+            }
+            el.innerHTML = sorted.map(([t, c]) => `
+                <div class="flex items-baseline justify-between py-1">
+                    <span class="text-slate-600">${t}</span>
+                    <span class="font-mono font-semibold text-emerald-600">${c}<span class="text-xs text-emerald-400 ml-0.5">人</span></span>
+                </div>
+            `).join('');
+        }
+
+        function renderPublicTopReasons() {
+            const el = document.getElementById('public-top-reasons');
+            if (!el) return;
+            const regs = getRegistrations().filter(r => (r.stay_count || 0) > 0);
+            const groups = [
+                { label: '校內師生', color: 'bg-blue-600', match: (s) => s === '校內師生' || s === '校內師生+校外營隊' },
+                { label: '校外營隊', color: 'bg-emerald-600', match: (s) => s === '校外營隊' || s === '校內師生+校外營隊' },
+            ];
+            const sections = groups.map(g => {
+                const counts = {};
+                regs.forEach(r => {
+                    if (!g.match(r.stay_source || '')) return;
+                    const k = (r.reason || '').trim();
+                    if (k) counts[k] = (counts[k] || 0) + 1;
+                });
+                const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+                const body = sorted.length === 0
+                    ? `<div class="text-[11px] text-slate-400 py-2 text-center">尚無資料</div>`
+                    : sorted.map(([r, c], i) => `
+                        <div class="flex items-center gap-x-2 px-2 py-1.5 bg-white rounded-xl border border-slate-100">
+                            <div class="flex-shrink-0 w-5 h-5 rounded-full ${g.color} text-white text-[10px] flex items-center justify-center font-mono">${i + 1}</div>
+                            <div class="flex-1 min-w-0 text-sm text-slate-700 truncate" title="${r}">${r}</div>
+                            <div class="font-mono text-xs text-slate-500">${c}</div>
+                        </div>`).join('');
+                return `
+                    <div>
+                        <div class="text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-x-1">
+                            <span class="inline-block w-1.5 h-1.5 rounded-full ${g.color}"></span>${g.label}
+                        </div>
+                        <div class="space-y-1.5">${body}</div>
+                    </div>`;
+            }).join('');
+            el.innerHTML = sections;
+        }
+
+        function renderPublicSuppliesStats() {
+            const el = document.getElementById('public-supplies-stats');
+            if (!el) return;
+            const regs = getRegistrations().filter(r => (r.stay_count || 0) > 0);
+            const items = [
+                { key: 'supplies_water', label: '飲用水', icon: 'fa-droplet', color: 'text-blue-500' },
+                { key: 'supplies_food', label: '糧食', icon: 'fa-utensils', color: 'text-amber-500' },
+                { key: 'supplies_lighting', label: '基本照明', icon: 'fa-lightbulb', color: 'text-yellow-500' },
+            ];
+            if (regs.length === 0) {
+                el.innerHTML = `<div class="text-xs text-slate-400 py-4 text-center">尚無留宿資料</div>`;
+                return;
+            }
+            el.innerHTML = items.map(it => {
+                let normal = 0, abnormal = 0, na = 0;
+                regs.forEach(r => {
+                    const v = r[it.key] || '';
+                    if (v === '正常') normal++;
+                    else if (v === '異常') abnormal++;
+                    else if (v === '不適用') na++;
+                });
+                return `
+                    <div class="flex items-center justify-between py-1.5 px-2 bg-white rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-x-2">
+                            <i class="fa-solid ${it.icon} ${it.color}"></i>
+                            <span class="text-slate-700">${it.label}</span>
+                        </div>
+                        <div class="flex gap-x-1.5 text-xs">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700" title="正常">正 ${normal}</span>
+                            <span class="px-1.5 py-0.5 rounded ${abnormal > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500'}" title="異常">異 ${abnormal}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500" title="不適用">- ${na}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 後台統計圖表 ====================
+        let stayProportionChart = null;
+        let townshipStayChart = null;
+
+        function renderAdminCharts() {
+            const registrations = getRegistrations();
+
+            // 1. 留宿比例 Doughnut
+            const withStay = registrations.filter(r => (r.stay_count || 0) > 0).length;
+            const withoutStay = registrations.length - withStay;
+
+            const proportionCtx = document.getElementById('stay-proportion-chart');
+            if (proportionCtx) {
+                if (stayProportionChart) stayProportionChart.destroy();
+
+                stayProportionChart = new Chart(proportionCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['需要留宿', '無需留宿'],
+                        datasets: [{
+                            data: [withStay, withoutStay],
+                            backgroundColor: ['#10b981', '#e2e8f0'],
+                            borderColor: ['#ffffff', '#ffffff'],
+                            borderWidth: 3,
+                            hoverOffset: 12
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '68%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { padding: 20, font: { size: 13 } }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.label}: ${ctx.raw} 筆 (${((ctx.raw / registrations.length) * 100 || 0).toFixed(1)}%)`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 2. 各鄉鎮留宿人數 Horizontal Bar
+            const townshipData = {};
+            // 先以 SCHOOLS_BY_TOWNSHIP 初始化所有鄉鎮，避免遺漏 0 筆的鄉鎮（如埔里鎮）
+            Object.keys(SCHOOLS_BY_TOWNSHIP || {}).forEach(t => { townshipData[t] = 0; });
+            registrations.forEach(r => {
+                const t = r.township;
+                if (!t) return;
+                if (!(t in townshipData)) townshipData[t] = 0;
+                townshipData[t] += (r.stay_count || 0);
+            });
+
+            // 排序由高到低
+            const sortedTownships = Object.entries(townshipData)
+                .sort((a, b) => b[1] - a[1]);
+
+            const townshipCtx = document.getElementById('township-stay-chart');
+            if (townshipCtx) {
+                if (townshipStayChart) townshipStayChart.destroy();
+
+                townshipStayChart = new Chart(townshipCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedTownships.map(item => item[0]),
+                        datasets: [{
+                            label: '留宿人數',
+                            data: sortedTownships.map(item => item[1]),
+                            backgroundColor: '#2563eb',
+                            borderColor: '#1e40af',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            barThickness: 18
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',           // 水平長條圖
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { stepSize: 1 }
+                            },
+                            y: {
+                                grid: { display: false },
+                                ticks: {
+                                    autoSkip: false,
+                                    font: { size: 12 },
+                                    color: '#0f172a',
+                                    padding: 4,
+                                    crossAlign: 'far'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.raw} 人`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // 留宿原因文字雲
+        function renderReasonWordCloud() {
+            const container = document.getElementById('reason-wordcloud');
+            if (!container) return;
+
+            const registrations = getRegistrations();
+            const reasonCounts = {};
+
+            registrations.forEach(r => {
+                const reason = (r.reason || '').trim();
+                if (reason.length > 0) {
+                    reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+                }
+            });
+
+            const sortedReasons = Object.entries(reasonCounts)
+                .sort((a, b) => b[1] - a[1]);
+
+            if (sortedReasons.length === 0) {
+                container.innerHTML = `
+                    <div class="w-full text-center text-sm text-slate-400 py-6">
+                        目前尚無留宿原因資料
+                    </div>
+                `;
+                return;
+            }
+
+            // 計算字體大小範圍（13px ~ 26px）
+            const maxCount = sortedReasons[0][1];
+            const minCount = sortedReasons[sortedReasons.length - 1][1];
+
+            container.innerHTML = sortedReasons.map(([reason, count]) => {
+                // 正規化字體大小
+                let fontSize = 13;
+                if (maxCount > minCount) {
+                    const ratio = (count - minCount) / (maxCount - minCount);
+                    fontSize = Math.round(13 + ratio * 13); // 13 ~ 26px
+                } else {
+                    fontSize = 18;
+                }
+
+                // 輕微顏色變化（專業藍色系）
+                const opacity = 0.65 + (count / maxCount) * 0.35;
+                const color = `rgba(37, 99, 235, ${opacity})`;
+
+                return `
+                    <span class="inline-block px-3 py-1 rounded-full border border-blue-100 bg-white transition-all hover:scale-105 cursor-default"
+                          style="font-size: ${fontSize}px; color: ${color}; font-weight: ${count > maxCount * 0.6 ? '600' : '500'};"
+                          title="${reason}（出現 ${count} 次）">
+                        ${reason}
+                        <span class="text-[10px] text-blue-400 ml-1">(${count})</span>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        // ==================== ADMIN FUNCTIONS ====================
+        function showAdminLoginModal() {
+            const modal = document.getElementById('admin-login-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Auto focus password
+            setTimeout(() => {
+                const pwd = document.getElementById('admin-password');
+                pwd.focus();
+                pwd.select();
+            }, 150);
+            
+            // Clear previous error
+            document.getElementById('login-error').classList.add('hidden');
+        }
+
+        function hideAdminLoginModal() {
+            const modal = document.getElementById('admin-login-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+            document.getElementById('admin-password').value = '';
+        }
+
+        function attemptAdminLogin() {
+            const pwdInput = document.getElementById('admin-password');
+            const errorEl = document.getElementById('login-error');
+            
+            if (pwdInput.value === ADMIN_PASSWORD) {
+                hideAdminLoginModal();
+                sessionStorage.setItem('adminAuth', 'true');
+                showAdminView();
+            } else {
+                errorEl.classList.remove('hidden');
+                pwdInput.classList.add('border-red-300');
+                setTimeout(() => {
+                    pwdInput.classList.remove('border-red-300');
+                }, 1200);
+            }
+        }
+
+        function showAdminView() {
+            document.getElementById('public-view').classList.add('hidden');
+            document.getElementById('admin-view').classList.remove('hidden');
+            
+            renderAdminDashboard();
+        }
+
+        function logoutAdmin() {
+            sessionStorage.removeItem('adminAuth');
+            document.getElementById('admin-view').classList.add('hidden');
+            document.getElementById('public-view').classList.remove('hidden');
+            updateFormVisibility();
+            renderPublicStats(); // 切換回前台時同步更新統計
+        }
+
+        function checkAdminSession() {
+            if (sessionStorage.getItem('adminAuth') === 'true') {
+                // Auto show admin if previously logged in this session
+                document.getElementById('public-view').classList.add('hidden');
+                document.getElementById('admin-view').classList.remove('hidden');
+                renderAdminDashboard();
+            }
+        }
+
+        function renderAdminDashboard() {
+            renderStats();
+            renderTopReasons();
+            renderTownshipStats();
+            renderMissingSchools();
+            renderAdminTable();
+            renderAdminCharts();          // 統計圖表（甜甜圈 + 長條圖）
+            renderReasonWordCloud();      // 留宿原因文字雲
+            updateToggleButton();
+        }
+
+        function updateToggleButton() {
+            const btn = document.getElementById('toggle-open-btn');
+            const isOpen = getIsOpen();
+            
+            if (isOpen) {
+                btn.innerHTML = `<i class="fa-solid fa-lock mr-2"></i><span>一鍵關閉填報</span>`;
+                btn.className = `px-5 h-10 text-sm font-medium flex items-center gap-x-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition-colors`;
+                btn.onclick = () => {
+                    if (confirm('確定要關閉填報嗎？\n前台將立即顯示「填報已截止」且無法再送出新資料。')) {
+                        setIsOpen(false);
+                        updateToggleButton();
+                        updateFormVisibility();
+                        showToast('填報已關閉', 'success');
+                    }
+                };
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-lock-open mr-2"></i><span>重新開放填報</span>`;
+                btn.className = `px-5 h-10 text-sm font-medium flex items-center gap-x-2 rounded-xl border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-colors`;
+                btn.onclick = () => {
+                    setIsOpen(true);
+                    updateToggleButton();
+                    updateFormVisibility();
+                    showToast('填報已重新開放', 'success');
+                };
+            }
+        }
+
+        function renderStats() {
+            const registrations = getRegistrations();
+            const container = document.getElementById('stats-container');
+            
+            const totalPeople = registrations.length;
+            const totalStay = registrations.reduce((sum, r) => sum + (r.stay_count || 0), 0);
+            const withStay = registrations.filter(r => r.stay_count > 0).length;
+            const isOpen = getIsOpen();
+            
+            container.innerHTML = `
+                <div class="stat-card bg-white border border-slate-100 rounded-2xl p-5">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="text-xs text-slate-500">總填報筆數</div>
+                            <div class="text-4xl font-semibold text-slate-800 mt-1 font-mono tracking-tighter">${totalPeople}</div>
+                        </div>
+                        <i class="fa-solid fa-users text-3xl text-blue-200"></i>
+                    </div>
+                </div>
+                
+                <div class="stat-card bg-white border border-slate-100 rounded-2xl p-5">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="text-xs text-slate-500">總留宿人數</div>
+                            <div class="text-4xl font-semibold text-emerald-600 mt-1 font-mono tracking-tighter">${totalStay}</div>
+                        </div>
+                        <i class="fa-solid fa-bed text-3xl text-emerald-200"></i>
+                    </div>
+                </div>
+                
+                <div class="stat-card bg-white border border-slate-100 rounded-2xl p-5">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="text-xs text-slate-500">有留宿需求</div>
+                            <div class="text-4xl font-semibold text-amber-600 mt-1 font-mono tracking-tighter">${withStay}</div>
+                            <div class="text-xs text-slate-400">筆</div>
+                        </div>
+                        <i class="fa-solid fa-moon text-3xl text-amber-200"></i>
+                    </div>
+                </div>
+                
+                <div class="stat-card bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs text-slate-500">目前狀態</div>
+                        <div class="mt-1">
+                            ${isOpen 
+                                ? `<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check mr-1"></i>開放中</span>` 
+                                : `<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700"><i class="fa-solid fa-lock mr-1"></i>已截止</span>`}
+                        </div>
+                    </div>
+                    <div class="text-[10px] text-slate-400">點擊右上按鈕切換</div>
+                </div>
+            `;
+        }
+
+        function renderTopReasons() {
+            const registrations = getRegistrations();
+            const container = document.getElementById('top-reasons-container');
+            
+            const reasonCounts = {};
+            registrations.forEach(r => {
+                if (r.reason && r.reason.trim().length > 0) {
+                    const key = r.reason.trim();
+                    reasonCounts[key] = (reasonCounts[key] || 0) + 1;
+                }
+            });
+            
+            const sorted = Object.entries(reasonCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3);
+            
+            if (sorted.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 px-2 py-6 text-center">目前尚無留宿原因資料</div>`;
+                return;
+            }
+            
+            container.innerHTML = sorted.map(([reason, count], index) => `
+                <div class="flex items-center gap-x-3 px-3 py-2.5 bg-slate-50 rounded-2xl">
+                    <div class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-mono">${index + 1}</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm text-slate-700 truncate">${reason}</div>
+                    </div>
+                    <div class="font-mono text-xs bg-white px-2 py-0.5 rounded border text-blue-600">${count} 次</div>
+                </div>
+            `).join('');
+        }
+
+        function renderTownshipStats() {
+            const registrations = getRegistrations();
+            const container = document.getElementById('township-stats-container');
+            
+            const townshipStay = {};
+            registrations.forEach(r => {
+                if (!townshipStay[r.township]) townshipStay[r.township] = 0;
+                townshipStay[r.township] += (r.stay_count || 0);
+            });
+            
+            const sorted = Object.entries(townshipStay)
+                .sort((a, b) => b[1] - a[1]);
+            
+            if (sorted.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-xs text-slate-400 px-1">尚無資料</div>`;
+                return;
+            }
+            
+            container.innerHTML = sorted.map(([town, count]) => `
+                <div class="flex items-baseline justify-between py-1 px-1">
+                    <div class="text-sm text-slate-600">${town}</div>
+                    <div class="font-mono text-sm font-semibold text-emerald-600">${count} <span class="text-xs text-emerald-400">人</span></div>
+                </div>
+            `).join('');
+        }
+
+        // 校名正規化：去除空白、全形空格、括號註記，方便比對
+        function normalizeSchoolName(s) {
+            return String(s || '')
+                .replace(/[\s\u3000]+/g, '')
+                .replace(/[（(].*?[）)]/g, '')
+                .trim();
+        }
+
+        // 計算各鄉鎮未填報之學校（以正規化校名比對）
+        function computeMissingSchools() {
+            const registrations = getRegistrations();
+            const submittedByTownship = {};
+            registrations.forEach(r => {
+                const town = (r.township || '').trim();
+                if (!submittedByTownship[town]) submittedByTownship[town] = new Set();
+                submittedByTownship[town].add(normalizeSchoolName(r.school));
+            });
+            const result = [];
+            TOWNSHIP_ORDER.forEach(town => {
+                const allSchools = SCHOOLS_BY_TOWNSHIP[town] || [];
+                const submitted = submittedByTownship[town] || new Set();
+                const missing = allSchools.filter(s => !submitted.has(normalizeSchoolName(s)));
+                result.push({ township: town, total: allSchools.length, missing });
+            });
+            return result;
+        }
+
+
+        function renderMissingSchools() {
+            const container = document.getElementById('missing-schools-container');
+            const badge = document.getElementById('missing-total-badge');
+            const data = computeMissingSchools();
+
+            const totalMissing = data.reduce((s, d) => s + d.missing.length, 0);
+            if (badge) badge.textContent = totalMissing;
+
+            if (totalMissing === 0) {
+                container.innerHTML = `<div class="col-span-full text-sm text-emerald-600 text-center py-6">
+                    <i class="fa-solid fa-circle-check mr-1"></i> 所有學校皆已完成填報
+                </div>`;
+                return;
+            }
+
+            container.innerHTML = data
+                .filter(d => d.missing.length > 0)
+                .map(d => `
+                    <div class="border border-slate-100 rounded-2xl p-4 bg-slate-50">
+                        <div class="flex items-baseline justify-between mb-2">
+                            <div class="font-semibold text-slate-700">${d.township}</div>
+                            <div class="text-xs font-mono text-amber-600">${d.missing.length} / ${d.total} 未填</div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${d.missing.map(s => `<span class="inline-block text-xs px-2 py-0.5 bg-white border border-amber-200 text-amber-700 rounded">${s}</span>`).join('')}
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('registrations-tbody');
+            const registrations = getRegistrations();
+            const badge = document.getElementById('total-count-badge');
+            
+            badge.textContent = registrations.length;
+            
+            if (registrations.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="12" class="px-6 py-12 text-center">
+                            <div class="text-slate-300">
+                                <i class="fa-solid fa-inbox text-4xl mb-3"></i>
+                                <div class="text-sm">目前沒有任何填報資料</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = registrations.map(reg => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-5 py-3.5 text-xs text-slate-500 font-mono whitespace-nowrap">${formatDateTime(reg.created_at)}</td>
+                    <td class="px-4 py-3.5 font-medium text-slate-700">${reg.township}</td>
+                    <td class="px-4 py-3.5 text-slate-600">${reg.school}</td>
+                    <td class="px-4 py-3.5 font-medium">${reg.name}</td>
+                    <td class="px-4 py-3.5"><span class="inline-block text-xs px-2 py-0.5 bg-slate-100 text-slate-600 rounded">${reg.title}</span></td>
+                    <td class="px-4 py-3.5 font-mono text-xs text-slate-500">${reg.phone}</td>
+                    <td class="px-4 py-3.5 text-xs text-slate-500">${reg.email}</td>
+                    <td class="px-3 py-3.5 text-center">
+                        <span class="inline-flex items-center justify-center font-mono text-sm font-semibold ${reg.stay_count > 0 ? 'text-emerald-600' : 'text-slate-400'}">
+                            ${reg.stay_count}
+                        </span>
+                    </td>
+                    <td class="px-3 py-3.5 text-center text-xs">
+                        ${reg.stay_source ? (() => {
+                            const s = reg.stay_source;
+                            const cls = s === '校內師生' ? 'bg-blue-100 text-blue-700'
+                                : s === '校外營隊' ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-amber-100 text-amber-700';
+                            return `<span class="inline-block px-2 py-0.5 rounded-full ${cls}">${s}</span>`;
+                        })() : '<span class="text-slate-300">-</span>'}
+                    </td>
+                    <td class="px-4 py-3.5 text-xs text-slate-500 max-w-[180px] truncate" title="${reg.reason || ''}">${reg.reason || '-'}</td>
+                    <td class="px-3 py-3.5 text-center text-[11px]">
+                        ${reg.stay_count > 0 ? `
+                            <div class="flex justify-center gap-x-1">
+                                ${['supplies_water','supplies_food','supplies_lighting'].map(k => {
+                                    const v = reg[k] || '';
+                                    const cls = v === '正常' ? 'bg-emerald-100 text-emerald-700'
+                                        : v === '異常' ? 'bg-red-100 text-red-700'
+                                        : 'bg-slate-100 text-slate-400';
+                                    const t = v === '正常' ? '正' : v === '異常' ? '異' : v === '不適用' ? '無' : '?';
+                                    return `<span class="inline-flex w-5 h-5 items-center justify-center rounded ${cls} font-medium" title="${{supplies_water:'飲用水',supplies_food:'糧食',supplies_lighting:'基本照明'}[k]}: ${v || '未填'}">${t}</span>`;
+                                }).join('')}
+                            </div>
+                        ` : '<span class="text-slate-300">-</span>'}
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex items-center justify-center gap-x-1">
+                            <button onclick="editRegistration(${reg.id})" 
+                                    class="w-8 h-8 flex items-center justify-center text-blue-600 hover:bg-blue-50 rounded-xl transition-colors" title="編輯">
+                                <i class="fa-solid fa-edit text-sm"></i>
+                            </button>
+                            <button onclick="deleteRegistration(${reg.id})" 
+                                    class="w-8 h-8 flex items-center justify-center text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="刪除">
+                                <i class="fa-solid fa-trash text-sm"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function editRegistration(id) {
+            const registrations = getRegistrations();
+            const record = registrations.find(r => r.id === id);
+            if (!record) return;
+            
+            currentEditId = id;
+            
+            // Populate CRUD modal
+            document.getElementById('crud-modal-title').textContent = '編輯填報資料';
+            document.getElementById('crud-id').value = id;
+            
+            // Populate selects
+            populateCrudTownshipDropdown();
+            
+            document.getElementById('crud-township').value = record.township;
+            handleCrudTownshipChange(); // populate schools
+            
+            setTimeout(() => {
+                document.getElementById('crud-school').value = record.school;
+            }, 50);
+            
+            document.getElementById('crud-name').value = record.name;
+            document.getElementById('crud-title').value = record.title;
+            document.getElementById('crud-phone').value = record.phone;
+            document.getElementById('crud-email').value = record.email;
+            document.getElementById('crud-stay_count').value = record.stay_count;
+            document.getElementById('crud-reason').value = record.reason || '';
+            document.getElementById('crud-supplies_water').value = record.supplies_water || '';
+            document.getElementById('crud-supplies_food').value = record.supplies_food || '';
+            document.getElementById('crud-supplies_lighting').value = record.supplies_lighting || '';
+            document.getElementById('crud-stay_source').value = record.stay_source || '';
+            
+            // Handle reason state
+            handleCrudStayChange();
+            
+            // Show modal
+            const modal = document.getElementById('crud-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function deleteRegistration(id) {
+            if (!confirm('確定要刪除這筆填報資料嗎？此動作無法復原。')) return;
+            
+            let registrations = getRegistrations();
+            registrations = registrations.filter(r => r.id !== id);
+            saveRegistrations(registrations);
+            
+            showToast('已刪除填報資料', 'success');
+            renderAdminDashboard();
+        }
+
+        // ==================== CRUD MODAL (Add/Edit) ====================
+        function showAddModal() {
+            currentEditId = null;
+            document.getElementById('crud-modal-title').textContent = '手動新增填報資料';
+            document.getElementById('crud-form').reset();
+            document.getElementById('crud-id').value = '';
+            
+            populateCrudTownshipDropdown();
+            
+            const schoolSelect = document.getElementById('crud-school');
+            schoolSelect.innerHTML = '<option value="">請先選擇鄉鎮市</option>';
+            schoolSelect.disabled = true;
+            
+            document.getElementById('crud-stay_count').value = '0';
+            document.getElementById('crud-reason').disabled = true;
+            
+            const modal = document.getElementById('crud-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function populateCrudTownshipDropdown() {
+            const select = document.getElementById('crud-township');
+            select.innerHTML = '<option value="">請選擇鄉鎮市</option>';
+            
+            TOWNSHIP_ORDER.forEach(town => {
+                const opt = document.createElement('option');
+                opt.value = town;
+                opt.textContent = town;
+                select.appendChild(opt);
+            });
+        }
+
+        function handleCrudTownshipChange() {
+            const township = document.getElementById('crud-township').value;
+            const schoolSelect = document.getElementById('crud-school');
+            
+            schoolSelect.innerHTML = '<option value="">請選擇校名</option>';
+            
+            if (township && SCHOOLS_BY_TOWNSHIP[township]) {
+                SCHOOLS_BY_TOWNSHIP[township].forEach(sch => {
+                    const opt = document.createElement('option');
+                    opt.value = sch;
+                    opt.textContent = sch;
+                    schoolSelect.appendChild(opt);
+                });
+                schoolSelect.disabled = false;
+            } else {
+                schoolSelect.disabled = true;
+            }
+        }
+
+        function handleCrudStayChange() {
+            const stay = parseInt(document.getElementById('crud-stay_count').value) || 0;
+            const reasonField = document.getElementById('crud-reason');
+            const label = document.getElementById('crud-reason-label');
+            
+            if (stay > 0) {
+                reasonField.disabled = false;
+                label.innerHTML = `留宿原因 <span class="required-star">*</span>`;
+            } else {
+                reasonField.disabled = true;
+                label.innerHTML = `留宿原因`;
+            }
+        }
+
+        function submitCrudForm() {
+            const form = document.getElementById('crud-form');
+            
+            // Basic validation
+            const township = document.getElementById('crud-township').value;
+            const school = document.getElementById('crud-school').value;
+            const name = document.getElementById('crud-name').value.trim();
+            const title = document.getElementById('crud-title').value;
+            const phone = document.getElementById('crud-phone').value.trim();
+            const email = document.getElementById('crud-email').value.trim();
+            const stayCount = parseInt(document.getElementById('crud-stay_count').value) || 0;
+            const reason = document.getElementById('crud-reason').value.trim();
+            const sw = document.getElementById('crud-supplies_water').value;
+            const sf = document.getElementById('crud-supplies_food').value;
+            const sl = document.getElementById('crud-supplies_lighting').value;
+            const stSrc = document.getElementById('crud-stay_source').value;
+
+            if (!township || !school || !name || !title || !phone || !email) {
+                showToast('請填寫所有必填欄位', 'error');
+                return;
+            }
+            
+            if (!/^\d{4}-\d{3}-\d{3}$/.test(phone)) {
+                showToast('手機格式必須為 09XX-XXX-XXX', 'error');
+                return;
+            }
+            
+            if (stayCount > 0 && !reason) {
+                showToast('留宿人數大於 0 時必須填寫原因', 'error');
+                return;
+            }
+
+            if (stayCount > 0 && (!sw || !sf || !sl)) {
+                showToast('留宿人數大於 0 時請填寫物資提供狀況（飲用水／糧食／基本照明）', 'error');
+                return;
+            }
+
+            if (stayCount > 0 && !stSrc) {
+                showToast('留宿人數大於 0 時請選擇人員來源', 'error');
+                return;
+            }
+            
+            let registrations = getRegistrations();
+            
+            if (currentEditId) {
+                // Update existing
+                const index = registrations.findIndex(r => r.id === currentEditId);
+                if (index !== -1) {
+                    registrations[index] = {
+                        ...registrations[index],
+                        township,
+                        school,
+                        name,
+                        title,
+                        phone,
+                        email,
+                        stay_count: stayCount,
+                        reason: reason,
+                        supplies_water: sw,
+                        supplies_food: sf,
+                        supplies_lighting: sl,
+                        stay_source: stSrc
+                    };
+                }
+                showToast('資料已更新', 'success');
+            } else {
+                // Create new
+                const newRecord = {
+                    id: Date.now(),
+                    township,
+                    school,
+                    name,
+                    title,
+                    phone,
+                    email,
+                    stay_count: stayCount,
+                    reason,
+                    supplies_water: sw,
+                    supplies_food: sf,
+                    supplies_lighting: sl,
+                    stay_source: stSrc,
+                    created_at: new Date().toISOString()
+                };
+                registrations.unshift(newRecord);
+                showToast('已新增填報資料', 'success');
+            }
+            
+            saveRegistrations(registrations);
+            hideCrudModal();
+            renderAdminDashboard();
+        }
+
+        function hideCrudModal() {
+            const modal = document.getElementById('crud-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+            currentEditId = null;
+        }
+
+        // ==================== CSV EXPORT ====================
+        function exportToXLSX() {
+            const registrations = getRegistrations();
+            const missingData = computeMissingSchools();
+            const totalMissing = missingData.reduce((s, d) => s + d.missing.length, 0);
+
+            if (registrations.length === 0 && totalMissing === 0) {
+                showToast('目前沒有資料可匯出', 'error');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // Sheet 1: 留宿填報
+            const headers = ['填報時間', '鄉鎮市', '校名', '姓名', '職稱', '手機號碼', 'Email', '留宿人數', '人員來源', '留宿原因', '飲用水', '糧食', '基本照明'];
+            const rows = registrations.map(reg => [
+                formatDateTime(reg.created_at),
+                reg.township,
+                reg.school,
+                reg.name,
+                reg.title,
+                reg.phone,
+                reg.email,
+                Number(reg.stay_count) || 0,
+                reg.stay_source || '',
+                reg.reason || '',
+                reg.supplies_water || '',
+                reg.supplies_food || '',
+                reg.supplies_lighting || ''
+            ]);
+            const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+            ws['!cols'] = [
+                { wch: 20 }, { wch: 12 }, { wch: 20 }, { wch: 12 }, { wch: 12 },
+                { wch: 14 }, { wch: 24 }, { wch: 10 }, { wch: 14 }, { wch: 30 },
+                { wch: 10 }, { wch: 10 }, { wch: 10 }
+            ];
+            XLSX.utils.book_append_sheet(wb, ws, '留宿填報');
+
+            // Sheet 2: 未填報學校
+            const missHeaders = ['鄉鎮市', '未填報校名', '該鄉鎮未填數', '該鄉鎮學校總數'];
+            const missRows = [];
+            missingData.forEach(d => {
+                if (d.missing.length === 0) return;
+                d.missing.forEach(sch => {
+                    missRows.push([d.township, sch, d.missing.length, d.total]);
+                });
+            });
+            const ws2 = XLSX.utils.aoa_to_sheet([missHeaders, ...missRows]);
+            ws2['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 14 }, { wch: 14 }];
+            XLSX.utils.book_append_sheet(wb, ws2, '未填報學校');
+
+            const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            XLSX.writeFile(wb, `南投縣颱風留宿填報_${dateStr}.xlsx`);
+
+            showToast(`已匯出 ${registrations.length} 筆填報、${totalMissing} 校未填`, 'success');
+        }
+
+        // ==================== INITIALIZATION ====================
+        function initializeSampleData() {
+            if (localStorage.getItem('typhoon_registrations')) return;
+            
+            const samples = [
+                {
+                    id: 1752124800000,
+                    township: "南投市",
+                    school: "南投國小",
+                    name: "林美玲",
+                    title: "主任",
+                    phone: "0918-222-333",
+                    email: "linml@nt.edu.tw",
+                    stay_count: 2,
+                    reason: "颱風夜間值班與校園安全巡查",
+                    created_at: "2026-07-09T09:15:00Z"
+                },
+                {
+                    id: 1752125100000,
+                    township: "埔里鎮",
+                    school: "埔里國中",
+                    name: "陳建宏",
+                    title: "教師",
+                    phone: "0922-555-888",
+                    email: "chenjh@nt.edu.tw",
+                    stay_count: 0,
+                    reason: "",
+                    created_at: "2026-07-09T10:05:00Z"
+                },
+                {
+                    id: 1752125400000,
+                    township: "草屯鎮",
+                    school: "草屯國小",
+                    name: "黃淑芬",
+                    title: "校長",
+                    phone: "0933-777-111",
+                    email: "huangsf@nt.edu.tw",
+                    stay_count: 3,
+                    reason: "成立應變小組，夜間留守指揮",
+                    created_at: "2026-07-09T11:40:00Z"
+                }
+            ];
+            
+            localStorage.setItem('typhoon_registrations', JSON.stringify(samples));
+            localStorage.setItem('typhoon_form_open', 'true');
+        }
+
+        function initializePage() {
+            // Initialize sample data if first time
+            initializeSampleData();
+            
+            // Populate township dropdown in main form
+            populateTownshipDropdown();
+            
+            // 綁定鄉鎮市連動校名事件（比 inline onchange 更可靠）
+            const townshipSelect = document.getElementById('township');
+            townshipSelect.addEventListener('change', handleTownshipChange);
+            
+            // Set initial stay count behavior
+            const stayInput = document.getElementById('stay_count');
+            stayInput.addEventListener('input', handleStayCountChange);
+            
+            // Initial reason options + display
+            renderReasonOptions();
+            applyStayPeriodDisplay();
+            document.querySelectorAll('#reason-options input').forEach(i => i.disabled = true);
+            
+            // Update form open/closed state
+            updateFormVisibility();
+            
+            // 顯示前台公開統計
+            renderPublicStats();
+            
+            // Check if admin was logged in
+            checkAdminSession();
+            
+            // 跨分頁同步：當其他分頁修改 localStorage 時，自動更新前台統計
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'typhoon_registrations' || e.key === 'typhoon_form_open') {
+                    renderPublicStats();
+                    // 如果目前在後台，也更新後台統計
+                    if (!document.getElementById('admin-view').classList.contains('hidden')) {
+                        renderAdminDashboard();
+                    }
+                }
+            });
+            
+            // Keyboard escape for modals
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    const confirmModal = document.getElementById('confirm-modal');
+                    const loginModal = document.getElementById('admin-login-modal');
+                    const crudModal = document.getElementById('crud-modal');
+                    
+                    if (!confirmModal.classList.contains('hidden') && confirmModal.classList.contains('flex')) {
+                        hideConfirmModal();
+                    } else if (!loginModal.classList.contains('hidden') && loginModal.classList.contains('flex')) {
+                        hideAdminLoginModal();
+                    } else if (!crudModal.classList.contains('hidden') && crudModal.classList.contains('flex')) {
+                        hideCrudModal();
+                    }
+                }
+            });
+            
+            // Bonus: allow clicking outside error fields to clear? No need.
+            
+            // Make sure initial stay change fires
+            setTimeout(() => {
+                handleStayCountChange();
+            }, 100);
+            
+            // Welcome toast for first open (optional)
+            // showToast('歡迎使用南投縣颱風留宿填報系統', 'success');
+        }
+
+        // ==================== 前台：以 Email 查詢已填報資料 ====================
+        function queryByName() {
+            const input = document.getElementById('query-name');
+            const resultEl = document.getElementById('query-result');
+            const name = (input.value || '').trim();
+            if (!name) {
+                resultEl.innerHTML = `<div class="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">請輸入姓名</div>`;
+                return;
+            }
+            const found = getRegistrations().filter(r => (r.name || '').trim() === name);
+            if (found.length === 0) {
+                resultEl.innerHTML = `<div class="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">查無此姓名的填報紀錄</div>`;
+                return;
+            }
+            resultEl.innerHTML = `
+                <div class="text-xs text-slate-500 mb-2">共找到 <b class="text-blue-600">${found.length}</b> 筆紀錄</div>
+                <div class="space-y-2">
+                ${found.map(r => `
+                    <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="font-medium text-slate-800 text-sm">${r.township} ${r.school}</div>
+                            <div class="text-[11px] text-slate-400">${formatDateTime(r.created_at)}</div>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-600">
+                            <div>填報人：<b>${r.name}</b></div>
+                            <div>職稱：${r.title}</div>
+                            <div>電話：${r.phone}</div>
+                            <div>留宿人數：<b class="text-emerald-600">${r.stay_count || 0}</b></div>
+                        </div>
+                        ${r.reason ? `<div class="text-xs text-slate-500 mt-2">原因：${r.reason}</div>` : ''}
+                    </div>
+                `).join('')}
+                </div>
+            `;
+        }
+
+        // ==================== 後台：清除重複學校（同鄉鎮+同校名，保留最新1筆） ====================
+        // ==================== 後台：設定留宿期間 ====================
+        function editStayPeriod() {
+            const current = getStayPeriod();
+            const v = prompt('請輸入留宿期間（例如：2026年7月10日－11日）', current);
+            if (v === null) return;
+            setStayPeriod(v.trim());
+            applyStayPeriodDisplay();
+            showToast('已更新留宿期間', 'success');
+        }
+
+        // ==================== 後台：一鍵刪除全部（需先備份）====================
+        function deleteAllRegistrations() {
+            const all = getRegistrations();
+            if (all.length === 0) {
+                showToast('目前沒有資料可刪除', 'error');
+                return;
+            }
+            const warn1 = confirm(
+                `⚠️ 危險操作：一鍵刪除全部\n\n` +
+                `目前共有 ${all.length} 筆填報資料。\n` +
+                `此動作將永久刪除所有紀錄，無法還原！\n\n` +
+                `按「確定」將先下載備份 Excel，再進入下一步確認。\n` +
+                `按「取消」放棄此操作。`
+            );
+            if (!warn1) return;
+
+            // 強制備份
+            try {
+                exportToXLSX();
+            } catch (e) {
+                console.error(e);
+                alert('備份失敗，已中止刪除操作。');
+                return;
+            }
+
+            const warn2 = confirm(
+                `✅ 備份已下載\n\n` +
+                `請確認 Excel 檔案已妥善保存後，再繼續下一步。\n\n` +
+                `再次確認：確定要刪除全部 ${all.length} 筆紀錄嗎？此動作無法復原！`
+            );
+            if (!warn2) { showToast('已取消刪除', 'success'); return; }
+
+            const typed = prompt(`最後確認：請輸入「刪除全部」四個字以執行`);
+            if (typed !== '刪除全部') { showToast('輸入不符，已取消刪除', 'error'); return; }
+
+            saveRegistrations([]);
+            showToast(`已刪除全部 ${all.length} 筆資料`, 'success');
+            setTimeout(() => renderAdminDashboard(), 300);
+        }
+
+        function dedupeRegistrations() {
+            const all = getRegistrations();
+            const groups = {};
+            all.forEach(r => {
+                const key = (r.township || '').trim() + '||' + normalizeSchoolName(r.school);
+                (groups[key] = groups[key] || []).push(r);
+            });
+            const toRemove = [];
+            const keptSummary = [];
+            Object.values(groups).forEach(list => {
+                if (list.length <= 1) return;
+                // 依 created_at 由新到舊；保留最新1筆
+                list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                const [keep, ...rest] = list;
+                keptSummary.push(`${keep.township} ${keep.school}：保留 ${formatDateTime(keep.created_at)}（${keep.name}），移除 ${rest.length} 筆`);
+                rest.forEach(r => toRemove.push(r.id));
+            });
+            if (toRemove.length === 0) {
+                showToast('目前沒有重複的學校資料', 'success');
+                return;
+            }
+            const ok = confirm(
+                `⚠️ 即將清除重複資料\n\n` +
+                `共將移除 ${toRemove.length} 筆重複紀錄（每校保留最新1筆）：\n\n` +
+                keptSummary.slice(0, 20).join('\n') +
+                (keptSummary.length > 20 ? `\n… 及其他 ${keptSummary.length - 20} 校` : '') +
+                `\n\n此動作無法還原，是否確定執行？`
+            );
+            if (!ok) return;
+            const remain = all.filter(r => !toRemove.includes(r.id));
+            saveRegistrations(remain);
+            showToast(`已清除 ${toRemove.length} 筆重複資料`, 'success');
+            setTimeout(() => renderAdminDashboard(), 300);
+        }
+
+        // Boot application
+        window.onload = async function(){ try { await __loadFromServer(); } catch(e){ console.error(e); } initializePage(); };
+    </script>
+<script>
+(function(){
+  let _cache = [];
+  let _isOpen = true;
+  window.__loadFromServer = async function(){
+    const res = await fetch('/api/public/state', { cache: 'no-store' });
+    if(!res.ok) throw new Error('load failed');
+    const j = await res.json();
+    _cache = (j.registrations || []).map(r => ({
+      id: r.id,
+      township: r.township,
+      school: r.school,
+      name: r.name,
+      title: r.title,
+      phone: r.phone,
+      email: r.email,
+      stay_count: r.stay_count,
+      reason: r.reason || '',
+      stay_source: r.stay_source || '',
+      supplies_water: r.supplies_water || '',
+      supplies_food: r.supplies_food || '',
+      supplies_lighting: r.supplies_lighting || '',
+      created_at: r.created_at,
+    }));
+    _isOpen = (typeof j.is_open === 'boolean') ? j.is_open : true;
+  };
+  window.getRegistrations = function(){ return _cache; };
+  window.saveRegistrations = function(arr){
+    _cache = Array.isArray(arr) ? arr : [];
+    // Fire-and-forget bulk sync to backend
+    fetch('/api/public/registrations/bulk', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ registrations: _cache })
+    }).then(async r => {
+      if(r.ok){
+        const j = await r.json();
+        if(j && Array.isArray(j.data)) _cache = j.data;
+      }
+    }).catch(e => console.error('sync failed', e));
+  };
+  window.getIsOpen = function(){ return _isOpen; };
+  window.setIsOpen = function(v){
+    _isOpen = !!v;
+    fetch('/api/public/form-status', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ is_open: _isOpen })
+    }).catch(e => console.error('status sync failed', e));
+  };
+  // Periodic refresh so multiple viewers stay roughly in sync
+  setInterval(async () => {
+    try {
+      await window.__loadFromServer();
+      if (typeof renderPublicStats === 'function') renderPublicStats();
+      const adminView = document.getElementById('admin-view');
+      if (adminView && !adminView.classList.contains('hidden') && typeof renderAdminDashboard === 'function') {
+        renderAdminDashboard();
+      }
+    } catch(e) { /* silent */ }
+  }, 15000);
+})();
+</script>
+</body>
+
+</html>
