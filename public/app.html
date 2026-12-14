@@ -911,7 +911,7 @@
 
         const TOWNSHIP_ORDER = Object.keys(SCHOOLS_BY_TOWNSHIP);
 
-        const ADMIN_PASSWORD = "1009";
+        const ADMIN_PASSWORD = ""; // set via deployment config; never hardcode;
         let currentEditId = null;
 
         // 留宿原因調查表選項（選項／說明）
@@ -1761,7 +1761,7 @@
             const pwdInput = document.getElementById('admin-password');
             const errorEl = document.getElementById('login-error');
             
-            if (pwdInput.value === ADMIN_PASSWORD) {
+            if (ADMIN_PASSWORD && pwdInput.value === ADMIN_PASSWORD) {
                 hideAdminLoginModal();
                 sessionStorage.setItem('adminAuth', 'true');
                 showAdminView();
